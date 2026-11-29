@@ -62,6 +62,28 @@ notes:
       `pyramid_doctor` prompt still run the operation. Ships with the next version; the published
       0.3.1 still has the command. Supersedes "Planned, not built" in the 2026-11-15 decision note.
     sha: 4fdc7f6
+  - kind: state
+    text: >-
+      2026-11-29, PR #14 (merge cbf9b57) on release/0.3.2, unreleased (npm still has 0.3.1; ships
+      with the next version): the `<id> api` check's severity depends on whether the product is in
+      use. An unreachable API host is a warning for a product with no key and a failure for a
+      product with a key (even one that does not resolve yet). Before, the unreachable Marketing
+      host made every `magic doctor` run exit 10. A missing key is still a warning while anything
+      else is signed in.
+    sha: cbf9b57
+  - kind: decision
+    text: >-
+      2026-11-29, PR #14 (merge cbf9b57) on release/0.3.2: `magic doctor` keeps two "has a key"
+      checks, one for "a stored item exists" and one for "resolution succeeded". Rejected: folding
+      them into one, because that means hoisting config and credential resolution into a first pass,
+      which costs about what it saves; the two differ only in odd store states.
+    sha: cbf9b57
+  - kind: gotcha
+    text: >-
+      2026-11-29, known gap after PR #14 (merge cbf9b57) on release/0.3.2, not built: `magic doctor`
+      lists every Pyramid project name and reads the project list twice. That is long output and
+      extra requests for someone in hundreds of projects.
+    sha: cbf9b57
 ---
 
 # whoami and doctor

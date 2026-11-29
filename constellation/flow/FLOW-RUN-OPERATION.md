@@ -12,6 +12,24 @@ connections:
   - DECISION-OPERATIONS-ARE-THE-CONTRACT
   - DECISION-OPERATION-CONTRACT
   - ROLE-DEVELOPER
+notes:
+  - kind: decision
+    text: >-
+      2026-11-29, PR #14 (merge cbf9b57) on release/0.3.2, unreleased (npm still has 0.3.1; ships
+      with the next version): in step 3, the literal `null` becomes JSON null for any field whose
+      zod schema is nullable (`--owner null`, `--due-date null`). It lives in the one place the kit
+      coerces argv values (next to strings to numbers), so it holds for every operation of every
+      product; zod still has the final word. Rejected: an empty value, or a `--no-<field>` flag.
+      Why: the operation summaries and MCP already say "null", so one word serves both front-ends.
+    sha: cbf9b57
+  - kind: decision
+    text: >-
+      2026-11-29, PR #14 (merge cbf9b57) on release/0.3.2, unreleased: in step 2, `-h` or `--help`
+      anywhere after the product token (or `help` first) prints that product's help to stderr and
+      runs nothing, before any flag or positional is read. Before, `magic pyramid task comment
+      WEB-42 -h` posted a comment reading "-h". Rejected for now: per-command help; it stays an open
+      question for Cory.
+    sha: cbf9b57
 ---
 
 # Run an operation

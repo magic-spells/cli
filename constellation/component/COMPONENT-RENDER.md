@@ -14,6 +14,13 @@ notes:
     text: >-
       2026-10-31: shipped in magic-spells 0.1.0 (packages/kit/src/render.ts): JSON vs TTY output,
       next_cursor hint, error rendering, --quiet and --no-color.
+  - kind: state
+    text: >-
+      2026-11-29, PR #14 (merge cbf9b57) on release/0.3.2, unreleased (npm still has 0.3.1; ships
+      with the next version): every line the error renderer writes, in human and JSON mode, passes
+      through the kit's one key-masking rule, so a key echoed in a message, hint or candidate prints
+      masked. The rule, its two known misses and the rejected alternative are on DOC-SECURITY.
+    sha: cbf9b57
 ---
 
 # Render

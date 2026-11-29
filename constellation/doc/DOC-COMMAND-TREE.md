@@ -20,6 +20,17 @@ notes:
       root-only. Cory: “I think whoami can just be at the root under "magic whoami" right? the
       identity doesn't change, it's all tied to one account”. Also on 2026-11-15 the Pyramid list
       was matched to the built 0.3.1 tree and the removed `--no-cache` flag was dropped.
+  - kind: state
+    text: >-
+      2026-11-29, PR #14 (merge cbf9b57) on release/0.3.2, unreleased (npm still has 0.3.1; ships
+      with the next version). Three rules now hold for every product command. (1) `-h` or `--help`
+      anywhere in a product command prints that product's help and runs nothing; before, `magic
+      pyramid task comment WEB-42 -h` posted a comment reading "-h". There is still no per-command
+      help (an open question for Cory). (2) The literal `null` clears any field whose schema is
+      nullable, for example `magic pyramid task update WEB-42 --owner null` or `--due-date null`.
+      (3) `magic pyramid task update` takes `--estimate-hours`, the same name as `task create` and
+      the output; `--estimate` still works. The Pyramid list above is unchanged: 16 commands.
+    sha: cbf9b57
 ---
 
 # Command tree

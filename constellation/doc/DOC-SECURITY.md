@@ -19,6 +19,26 @@ notes:
       replacing `pyk_`, no legacy acceptance), Sites `sites_`, Marketing `marketing_<mode>_`, and
       the Account grant `magic_` planned for R1. Why: a key's owner is readable at a glance and
       `magic login --product-key` routes by prefix.
+  - kind: decision
+    text: >-
+      2026-11-29, PR #14 (merge cbf9b57) on release/0.3.2, unreleased (npm still has 0.3.1; ships
+      with the next version): keys are masked in every error the CLI prints. Everything the error
+      renderer writes (message, hint, candidates, and the JSON envelope) passes through one masking
+      rule. A key-shaped token is a product prefix, an underscore, the public id, an underscore,
+      then 32 or more letters and digits; it prints as prefix and public id plus the secret's last
+      4. The same rule backs the existing masked display in `magic whoami`, `magic doctor` and
+      `magic login --product-key`. A mistyped `magic login --product-key=<key>` no longer prints the
+      key. Rejected: fixing each message that echoes an argument, because ordinary typos should
+      still be echoed back, and a new message could leak again.
+    sha: cbf9b57
+  - kind: gotcha
+    text: >-
+      2026-11-29, known misses of the key mask after PR #14 (merge cbf9b57) on release/0.3.2, not
+      built: (1) the Account sign-in grant's shape does not match the rule; (2) a truncated key
+      paste (fewer than 32 secret characters) is not masked. Neither reaches an error in ordinary
+      use. The mask sits at the CLI's error exit only: an `isError` result over `magic mcp` does not
+      pass through it.
+    sha: cbf9b57
 ---
 
 # Security

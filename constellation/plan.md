@@ -61,14 +61,13 @@ described here with a `**Lands in:**` first line; those repos write their own ca
 
 ## Current state
 
-Planning only, as of 2026-10-18. Nothing is built; the repo has this plan, `CLAUDE.md`, `.nvmrc` (24) and
-`research/` (`MAGIC-CLI-BRIEF.md`, the orchestrator's rulings; `research-magic-cli.md`, the survey of every
-CLI in the family, the Sites operation registry, Account's auth shapes and the reference CLIs). Build order:
-[[RELEASE-0-SCAFFOLD-AND-BASE]] (monorepo, kit, Pyramid moved in, product keys) →
-[[RELEASE-1-LOGIN]] (Account `cli` kind, device flow, product sessions) → [[RELEASE-2-SITES]] (binary-backed
-adapter, platform engine packages) → [[RELEASE-3-APP-SDK]] (`magic sites app …`) →
-[[RELEASE-4-MARKETING-TELEMETRY-UPGRADE]]. Open questions are in [[DOC-OPEN-DECISIONS]]. Pictures:
-[[DIAGRAM-ARCHITECTURE]], [[DIAGRAM-LOGIN]].
+As of 2026-11-29. Published on npm as `magic-spells` 0.3.1. Built and published: the scaffold, the shared core (`packages/kit`) and the `magic pyramid …` commands ([[RELEASE-0-SCAFFOLD-AND-BASE]], first shipped in 0.1.0), and `magic login` with product sessions ([[RELEASE-1-LOGIN]], first shipped in 0.2.0; the cross-platform keyring binding did not ship and stays planned). `magic update` shipped early, in 0.3.0. `magic sites` and `magic marketing` are sign-in-only namespaces with no commands yet.
+
+Not started: [[RELEASE-2-SITES]] (binary-backed adapter, platform engine packages), [[RELEASE-3-APP-SDK]] (`magic sites app …`) and the rest of [[RELEASE-4-MARKETING-TELEMETRY-UPGRADE]] (Marketing commands, telemetry).
+
+Unpublished: `release/0.3.2` holds two merged batches of review fixes, PR #13 and PR #14 (merge cbf9b57). They ship with the next version, which Cory tags and publishes.
+
+Open questions are in [[DOC-OPEN-DECISIONS]]. Pictures: [[DIAGRAM-ARCHITECTURE]], [[DIAGRAM-LOGIN]]. The orchestrator's rulings and the survey behind the plan are in `research/`.
 
 ## Conventions
 
@@ -83,4 +82,4 @@ adapter, platform engine packages) → [[RELEASE-3-APP-SDK]] (`magic sites app �
 
 ## Last synced
 
-No code yet. Plan authored 2026-10-18 from `research/MAGIC-CLI-BRIEF.md` rulings 1–10.
+2026-11-29, against `release/0.3.2` at cbf9b57 (the merge of PR #14). Plan first authored 2026-10-18 from `research/MAGIC-CLI-BRIEF.md` rulings 1–10.

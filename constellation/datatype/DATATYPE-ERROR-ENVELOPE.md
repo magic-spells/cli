@@ -31,6 +31,12 @@ notes:
       server's 422 as `validation_failed` (exit 7). Supersedes the Pyramid list in the abf9d7d
       deviation note.
     sha: 4fdc7f6
+  - kind: state
+    text: >-
+      2026-11-29, PR #14 (merge cbf9b57) on release/0.3.2, unreleased: when the CLI prints this
+      envelope to stderr, any key-shaped token in it is masked (COMPONENT-RENDER, DOC-SECURITY). The
+      envelope's shape and codes are unchanged; an `isError` result over MCP is not masked.
+    sha: cbf9b57
 ---
 
 From pyramid-cli's `McpError.toJSON()` (`src/errors.ts`) with the product added and the not-found and ambiguous families collapsed. Printed to stderr by the CLI under `--json` and returned as the text of an `isError` MCP result.
