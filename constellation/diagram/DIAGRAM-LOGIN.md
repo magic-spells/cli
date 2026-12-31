@@ -42,7 +42,7 @@ sequenceDiagram
     Sites->>Account: introspect (internal) → user only
     Sites-->>CLI: pk_ per workspace
   and
-    CLI->>Pyramid: POST /v1/cli/sessions (Bearer grant)
+    CLI->>Pyramid: POST /api/v1/cli/sessions (Bearer grant)
     Pyramid->>Account: introspect (internal) → user only
     Pyramid-->>CLI: pyramid_ per workspace
   end

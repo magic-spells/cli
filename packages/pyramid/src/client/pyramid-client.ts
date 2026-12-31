@@ -10,19 +10,22 @@
 // The API key is attached as a header only; it is NEVER logged or placed in a URL.
 //
 // Ground truth, confirmed against the `pyramid` repo's server/ (Go handlers + models):
-//   - All routes are mounted under `/v1` (internal/router/router.go: r.Route("/v1", ...)).
-//   - GET /v1/me            -> a raw User object (model.User from handlers/user.go GetMe):
+//   - All routes are mounted under `/api/v1` (internal/router/router.go), which buildUrl
+//     adds; paths here are relative to it. Workspace-wide lists sit under
+//     `/workspaces/{workspace}` (DECISION-API-PATHS); records keep a flat path by id.
+//   - GET /me               -> a raw User object (model.User from handlers/user.go GetMe):
 //                              { id, account_user_id, email, email_verified,
 //                                display_name, first_name, last_name, avatar_url,
 //                                timezone, locale, ... }. NO embedded workspace,
 //                              NO project list — assembling WhoAmI is the op layer's job.
-//   - GET /v1/workspaces    -> { "data": Workspace[] }  (no cursor) (handlers/workspace.go).
-//   - GET /v1/projects      -> { "data": Project[], "cursor": string|null }
+//   - GET /workspaces       -> { "data": Workspace[] }  (no cursor) (handlers/workspace.go).
+//                              Rows carry no role; GET /workspaces/{workspace} adds `my_role`.
+//   - GET /workspaces/{workspace}/projects -> { "data": Project[], "cursor": string|null }
 //                              (handlers/project.go list). Raw projects carry
 //                              `task_prefix`, `archived_at`, etc.
-//   - GET /v1/projects/{id}/workflow -> a workflow object (handlers/project.go Workflow).
-//   - GET /v1/me/tasks      -> { "data": Task[], "cursor": string|null } via the
-//                              shared cursorEnvelope (handlers/user.go GetMyTasks —
+//   - GET /projects/{id}/workflow -> a workflow object (handlers/project.go Workflow).
+//   - GET /workspaces/{workspace}/me/tasks -> { "data": Task[], "cursor": string|null }
+//                              via the shared cursorEnvelope (handlers/user.go GetMyTasks —
 //                              this handler is BUILT, not a stub). Accepts the
 //                              `limit`, `cursor` query params; `role` is accepted
 //                              and IGNORED server-side, so we never send it.
@@ -54,18 +57,21 @@ interface ResponseWithETag<T> {
 	etag: string | null;
 }
 
-/** The locked cursor envelope shared by `/v1/projects` and `/v1/me/tasks`. */
+/** The locked cursor envelope shared by the task and project lists. */
 interface CursorEnvelope {
 	data?: unknown;
 	cursor?: unknown;
 }
+
+/** Each key's workspace id: a key's pin never changes, so it is looked up once per process. */
+const workspaceIds = new Map<string, string>();
 
 export class PyramidClient {
 	private readonly baseUrl: string;
 	private readonly apiKey: string;
 
 	constructor(config: PyramidConfig) {
-		// Trim a single trailing slash so `${baseUrl}/v1/...` never doubles up.
+		// Trim a single trailing slash so `${baseUrl}/api/v1/...` never doubles up.
 		// loadConfig already normalizes, but stay defensive against a hand-built config.
 		this.baseUrl = config.baseUrl.endsWith('/') ? config.baseUrl.slice(0, -1) : config.baseUrl;
 		this.apiKey = config.apiKey;
@@ -74,33 +80,41 @@ export class PyramidClient {
 	// ---- Phase-1 read-only surface (raw server JSON; hydration is elsewhere) ----
 
 	/**
-	 * GET /v1/me — the authenticated user (raw `model.User`). The payload may carry
-	 * a workspace in a future revision, so callers read it defensively; today it is
-	 * just the user record. Returned raw.
+	 * GET /me — the authenticated user (raw `model.User`), without a workspace.
 	 */
 	getMe(): Promise<unknown> {
-		return this.request<unknown>('GET', '/v1/me');
+		return this.request<unknown>('GET', '/me');
+	}
+
+	/** GET /workspaces/{workspace} — the key's workspace, with the caller's `my_role` in it. */
+	async getWorkspace(): Promise<unknown> {
+		return this.request<unknown>('GET', await this.inWorkspace(''));
 	}
 
 	/**
-	 * GET /v1/workspaces — the caller's workspaces. The API key is workspace-pinned,
-	 * so this is effectively a single-element list (the op layer takes `[0]` as the
-	 * pinned workspace). Server shape is `{ data: Workspace[] }`; we unwrap to the
-	 * array and tolerate a bare array.
+	 * A path under the key's workspace. A key is pinned to one workspace, so
+	 * GET /workspaces lists exactly that one.
 	 */
-	listWorkspaces(): Promise<unknown[]> {
-		return this.request<unknown>('GET', '/v1/workspaces').then(unwrapData);
+	private async inWorkspace(path: string): Promise<string> {
+		let id = workspaceIds.get(this.apiKey);
+		if (!id) {
+			const [workspace] = unwrapData(await this.request<unknown>('GET', '/workspaces'));
+			id = (workspace as { id: string }).id;
+			workspaceIds.set(this.apiKey, id);
+		}
+		return `/workspaces/${id}${path}`;
 	}
 
 	/**
-	 * GET /v1/projects — every accessible project: `{ data: Project[], cursor }` pages
-	 * of 100 (the server's maximum), followed until the cursor is null.
+	 * GET /workspaces/{workspace}/projects — every accessible project:
+	 * `{ data: Project[], cursor }` pages of 100 (the server's maximum), followed until
+	 * the cursor is null.
 	 */
 	async listProjects(): Promise<unknown[]> {
 		const projects: unknown[] = [];
 		let cursor: string | undefined;
 		do {
-			const page = await this.request<CursorEnvelope>('GET', '/v1/projects', {
+			const page = await this.request<CursorEnvelope>('GET', await this.inWorkspace('/projects'), {
 				query: { limit: 100, cursor },
 			});
 			projects.push(...unwrapData(page));
@@ -110,17 +124,17 @@ export class PyramidClient {
 	}
 
 	/**
-	 * GET /v1/projects/{id}/workflow — the project's workflow (stages, statuses,
+	 * GET /projects/{id}/workflow — the project's workflow (stages, statuses,
 	 * labels, members, templates). Returned raw; the Resolver/hydrate layer joins
 	 * it. `projectId` must already be a UUID (name->id resolution lives upstream).
 	 */
 	getWorkflow(projectId: string): Promise<unknown> {
-		return this.request<unknown>('GET', `/v1/projects/${encodeURIComponent(projectId)}/workflow`);
+		return this.request<unknown>('GET', `/projects/${encodeURIComponent(projectId)}/workflow`);
 	}
 
 	/**
-	 * GET /v1/me/tasks — the tasks the caller OWNS or REVIEWS, across projects,
-	 * newest first, with an opaque keyset cursor. Returns the raw `{ data, cursor }`
+	 * GET /workspaces/{workspace}/me/tasks — the tasks the caller OWNS or REVIEWS,
+	 * across projects, newest first, with an opaque keyset cursor. Returns the raw `{ data, cursor }`
 	 * envelope (cursor normalized to `string | null`). `limit` caps the page;
 	 * `cursor` continues a prior page.
 	 *
@@ -132,12 +146,16 @@ export class PyramidClient {
 		limit?: number;
 		cursor?: string;
 	}): Promise<{ data: unknown[]; cursor: string | null }> {
-		const envelope = await this.request<CursorEnvelope>('GET', '/v1/me/tasks', {
-			query: {
-				limit: opts?.limit,
-				cursor: opts?.cursor,
-			},
-		});
+		const envelope = await this.request<CursorEnvelope>(
+			'GET',
+			await this.inWorkspace('/me/tasks'),
+			{
+				query: {
+					limit: opts?.limit,
+					cursor: opts?.cursor,
+				},
+			}
+		);
 		return {
 			data: Array.isArray(envelope?.data) ? envelope.data : [],
 			cursor: typeof envelope?.cursor === 'string' ? envelope.cursor : null,
@@ -147,7 +165,7 @@ export class PyramidClient {
 	// ---- Phase-2 task read surface (raw server JSON; hydration is elsewhere) ----
 
 	/**
-	 * GET /v1/projects/{id}/tasks — a project's tasks, newest first, with an opaque
+	 * GET /projects/{id}/tasks — a project's tasks, newest first, with an opaque
 	 * keyset cursor. Returns the raw `{ data, cursor }` envelope (cursor normalized
 	 * to `string | null`). All filter values are already-resolved UUIDs (`status` is
 	 * a status UUID, plus `stage_id`/`owner_id`/`reviewer_id`/`label_id`) or free
@@ -170,7 +188,7 @@ export class PyramidClient {
 	): Promise<{ data: unknown[]; cursor: string | null }> {
 		const envelope = await this.request<CursorEnvelope>(
 			'GET',
-			`/v1/projects/${encodeURIComponent(projectId)}/tasks`,
+			`/projects/${encodeURIComponent(projectId)}/tasks`,
 			{
 				query: {
 					status: opts?.status,
@@ -189,7 +207,7 @@ export class PyramidClient {
 	}
 
 	/**
-	 * GET /v1/projects/{id}/tasks/archived — a project's ARCHIVED tasks (a separate
+	 * GET /projects/{id}/tasks/archived — a project's ARCHIVED tasks (a separate
 	 * route from `listTasks`). Returns the raw `{ data, cursor }` envelope. `opts`
 	 * carries `archived_after`/`limit`/`cursor`. `projectId` must already be a UUID.
 	 */
@@ -199,7 +217,7 @@ export class PyramidClient {
 	): Promise<{ data: unknown[]; cursor: string | null }> {
 		const envelope = await this.request<CursorEnvelope>(
 			'GET',
-			`/v1/projects/${encodeURIComponent(projectId)}/tasks/archived`,
+			`/projects/${encodeURIComponent(projectId)}/tasks/archived`,
 			{
 				query: {
 					archived_after: opts?.archived_after,
@@ -212,41 +230,36 @@ export class PyramidClient {
 	}
 
 	/**
-	 * GET /v1/projects/{id}/labels — a project's labels (separate from /workflow).
+	 * GET /projects/{id}/labels — a project's labels (separate from /workflow).
 	 * Returns a bare array of raw label rows (tolerating a `{ data }` envelope).
 	 */
 	listLabels(projectId: string): Promise<unknown[]> {
-		return this.request<unknown>(
-			'GET',
-			`/v1/projects/${encodeURIComponent(projectId)}/labels`
-		).then(unwrapData);
-	}
-
-	/**
-	 * GET /v1/projects/{id}/members — a project's members (separate from /workflow).
-	 * Returns a bare array of raw `ProjectMember` rows (each carries `user`).
-	 */
-	listMembers(projectId: string): Promise<unknown[]> {
-		return this.request<unknown>(
-			'GET',
-			`/v1/projects/${encodeURIComponent(projectId)}/members`
-		).then(unwrapData);
-	}
-
-	/**
-	 * GET /v1/projects/{id}/task-schema — the project's custom-field schema. Returns
-	 * the raw `{ templates, fields_by_template }` payload (the Resolver merges it
-	 * into the cached Workflow shape).
-	 */
-	getTaskSchema(projectId: string): Promise<unknown> {
-		return this.request<unknown>(
-			'GET',
-			`/v1/projects/${encodeURIComponent(projectId)}/task-schema`
+		return this.request<unknown>('GET', `/projects/${encodeURIComponent(projectId)}/labels`).then(
+			unwrapData
 		);
 	}
 
 	/**
-	 * GET /v1/tasks/{id}/timeline — one page of a task's history, **oldest first**
+	 * GET /projects/{id}/members — a project's members (separate from /workflow).
+	 * Returns a bare array of raw `ProjectMember` rows (each carries `user`).
+	 */
+	listMembers(projectId: string): Promise<unknown[]> {
+		return this.request<unknown>('GET', `/projects/${encodeURIComponent(projectId)}/members`).then(
+			unwrapData
+		);
+	}
+
+	/**
+	 * GET /projects/{id}/task-schema — the project's custom-field schema. Returns
+	 * the raw `{ templates, fields_by_template }` payload (the Resolver merges it
+	 * into the cached Workflow shape).
+	 */
+	getTaskSchema(projectId: string): Promise<unknown> {
+		return this.request<unknown>('GET', `/projects/${encodeURIComponent(projectId)}/task-schema`);
+	}
+
+	/**
+	 * GET /tasks/{id}/timeline — one page of a task's history, **oldest first**
 	 * (the reverse of every other list here). Returns the raw `{ data, cursor }`
 	 * envelope. `limit` defaults to 50 server-side and is capped at 200;
 	 * `event_type` narrows to one kind (e.g. `owner_changed`). No If-Match.
@@ -257,7 +270,7 @@ export class PyramidClient {
 	): Promise<{ data: unknown[]; cursor: string | null }> {
 		const envelope = await this.request<CursorEnvelope>(
 			'GET',
-			`/v1/tasks/${encodeURIComponent(taskId)}/timeline`,
+			`/tasks/${encodeURIComponent(taskId)}/timeline`,
 			{
 				query: {
 					limit: opts?.limit,
@@ -270,30 +283,30 @@ export class PyramidClient {
 	}
 
 	/**
-	 * GET /v1/tasks/{id} — one task's full detail (raw `RawTaskDetail`). A non-empty
+	 * GET /tasks/{id} — one task's full detail (raw `RawTaskDetail`). A non-empty
 	 * `expand` enables relations (editor/timeline/comments/estimates/followers/…);
 	 * omit it for the lean shape. `taskId` must already be a UUID.
 	 */
 	getTask(taskId: string, expand?: string): Promise<unknown> {
-		return this.request<unknown>('GET', `/v1/tasks/${encodeURIComponent(taskId)}`, {
+		return this.request<unknown>('GET', `/tasks/${encodeURIComponent(taskId)}`, {
 			query: { expand },
 		});
 	}
 
 	/**
-	 * GET /v1/projects/{id}/tasks/by-number/{number} — one task by its key's number
+	 * GET /projects/{id}/tasks/by-number/{number} — one task by its key's number
 	 * (WEB-42 -> 42), archived or not. The same row as `getTask`.
 	 */
 	getTaskByNumber(projectId: string, number: string): Promise<unknown> {
 		return this.request<unknown>(
 			'GET',
-			`/v1/projects/${encodeURIComponent(projectId)}/tasks/by-number/${number}`
+			`/projects/${encodeURIComponent(projectId)}/tasks/by-number/${number}`
 		);
 	}
 
 	/**
-	 * GET /v1/search/tasks — full-text task search across the workspace. Returns the
-	 * raw `{ data }` envelope (no cursor per DOC-BACKEND-CONTRACT; normalized to a
+	 * GET /workspaces/{workspace}/search/tasks — full-text task search across the
+	 * workspace. Returns the raw `{ data }` envelope (no cursor per DOC-BACKEND-CONTRACT; normalized to a
 	 * null cursor). `q` is the query; the optional filters are already-resolved user
 	 * UUIDs.
 	 */
@@ -303,42 +316,46 @@ export class PyramidClient {
 		reviewer_id?: string;
 		limit?: number;
 	}): Promise<{ data: unknown[]; cursor: string | null }> {
-		const envelope = await this.request<CursorEnvelope>('GET', '/v1/search/tasks', {
-			query: {
-				q: opts.q,
-				owner_id: opts.owner_id,
-				reviewer_id: opts.reviewer_id,
-				limit: opts.limit,
-			},
-		});
+		const envelope = await this.request<CursorEnvelope>(
+			'GET',
+			await this.inWorkspace('/search/tasks'),
+			{
+				query: {
+					q: opts.q,
+					owner_id: opts.owner_id,
+					reviewer_id: opts.reviewer_id,
+					limit: opts.limit,
+				},
+			}
+		);
 		return normalizeCursorEnvelope(envelope);
 	}
 
 	// ---- Phase-2 task write surface (raw server JSON; resolution is elsewhere) ----
 
 	/**
-	 * POST /v1/projects/{id}/tasks — create one task. `body` is the already-resolved
+	 * POST /projects/{id}/tasks — create one task. `body` is the already-resolved
 	 * create payload (status_id/owner_id/label_ids/…); this client does no name
 	 * resolution. Returns the raw `RawTaskDetail` of the created task.
 	 */
 	createTask(projectId: string, body: unknown): Promise<unknown> {
-		return this.request<unknown>('POST', `/v1/projects/${encodeURIComponent(projectId)}/tasks`, {
+		return this.request<unknown>('POST', `/projects/${encodeURIComponent(projectId)}/tasks`, {
 			body,
 		});
 	}
 
 	/**
-	 * POST /v1/tasks/bulk — create many tasks. `body` is the resolved
+	 * POST /tasks/bulk — create many tasks. `body` is the resolved
 	 * `{ project_id, template_id, tasks: [...] }` batch. The server replies
 	 * `{ created: [Task], errors: [] }`; this returns the RAW envelope (the op
 	 * hydrates `created`). No If-Match.
 	 */
 	bulkCreate(body: unknown): Promise<unknown> {
-		return this.request<unknown>('POST', '/v1/tasks/bulk', { body });
+		return this.request<unknown>('POST', '/tasks/bulk', { body });
 	}
 
 	/**
-	 * PATCH /v1/tasks/{id} — sparse update of a task's content (title/description/
+	 * PATCH /tasks/{id} — sparse update of a task's content (title/description/
 	 * priority/dates/estimate/guest_visible) AND its `owner_id`/`reviewer_id` (an explicit
 	 * null clears one). `body` still carries NO labels and NO field_values — those
 	 * keep their dedicated endpoints. Requires If-Match
@@ -347,7 +364,7 @@ export class PyramidClient {
 	 */
 	updateTask(taskId: string, body: unknown): Promise<unknown> {
 		return this.withPrecondition(taskId, (etag) =>
-			this.request<unknown>('PATCH', `/v1/tasks/${encodeURIComponent(taskId)}`, {
+			this.request<unknown>('PATCH', `/tasks/${encodeURIComponent(taskId)}`, {
 				body,
 				headers: { 'if-match': etag },
 			})
@@ -355,7 +372,7 @@ export class PyramidClient {
 	}
 
 	/**
-	 * PATCH /v1/tasks/{id}/move — change a task's status (which carries its stage)
+	 * PATCH /tasks/{id}/move — change a task's status (which carries its stage)
 	 * and/or its position via neighbor ids. `body` is
 	 * `{ status_id, before_id?, after_id? }` — already-resolved UUIDs; positions are
 	 * server-generated, never a fractional key. The server replies an ENVELOPE
@@ -363,67 +380,67 @@ export class PyramidClient {
 	 * If-Match.
 	 */
 	moveTask(taskId: string, body: unknown): Promise<unknown> {
-		return this.request<unknown>('PATCH', `/v1/tasks/${encodeURIComponent(taskId)}/move`, { body });
+		return this.request<unknown>('PATCH', `/tasks/${encodeURIComponent(taskId)}/move`, { body });
 	}
 
 	/**
-	 * POST /v1/tasks/{id}/labels — add labels to an existing task in one request.
+	 * POST /tasks/{id}/labels — add labels to an existing task in one request.
 	 * `labelIds` are already-resolved label UUIDs (the server 422s an empty list).
 	 * No If-Match. Returns the raw response.
 	 */
 	addTaskLabels(taskId: string, labelIds: string[]): Promise<unknown> {
-		return this.request<unknown>('POST', `/v1/tasks/${encodeURIComponent(taskId)}/labels`, {
+		return this.request<unknown>('POST', `/tasks/${encodeURIComponent(taskId)}/labels`, {
 			body: { label_ids: labelIds },
 		});
 	}
 
 	/**
-	 * DELETE /v1/tasks/{id}/labels/{labelId} — remove a label from a task. Both ids
+	 * DELETE /tasks/{id}/labels/{labelId} — remove a label from a task. Both ids
 	 * are already-resolved UUIDs. No If-Match. Resolves to void (204).
 	 */
 	async removeTaskLabel(taskId: string, labelId: string): Promise<void> {
 		await this.request<unknown>(
 			'DELETE',
-			`/v1/tasks/${encodeURIComponent(taskId)}/labels/${encodeURIComponent(labelId)}`
+			`/tasks/${encodeURIComponent(taskId)}/labels/${encodeURIComponent(labelId)}`
 		);
 	}
 
 	/**
-	 * PATCH /v1/tasks/{id}/field-values — bulk-set a task's custom-field values.
+	 * PATCH /tasks/{id}/field-values — bulk-set a task's custom-field values.
 	 * `body` is `{ values: { <fieldId>: value } }` keyed by field UUID. No
 	 * If-Match. Returns the raw response.
 	 */
 	setFieldValues(taskId: string, body: unknown): Promise<unknown> {
-		return this.request<unknown>('PATCH', `/v1/tasks/${encodeURIComponent(taskId)}/field-values`, {
+		return this.request<unknown>('PATCH', `/tasks/${encodeURIComponent(taskId)}/field-values`, {
 			body,
 		});
 	}
 
 	/**
-	 * POST /v1/tasks/{id}/archive — soft-archive a task (reversible via the op's
+	 * POST /tasks/{id}/archive — soft-archive a task (reversible via the op's
 	 * `unarchiveTask`). Returns the raw updated `RawTaskDetail`.
 	 */
 	archiveTask(taskId: string): Promise<unknown> {
-		return this.request<unknown>('POST', `/v1/tasks/${encodeURIComponent(taskId)}/archive`);
+		return this.request<unknown>('POST', `/tasks/${encodeURIComponent(taskId)}/archive`);
 	}
 
 	/**
-	 * POST /v1/tasks/{id}/unarchive — restore a soft-archived task. Returns the raw
+	 * POST /tasks/{id}/unarchive — restore a soft-archived task. Returns the raw
 	 * updated `RawTaskDetail`. (The `task.archive` op picks archive vs unarchive.)
 	 */
 	unarchiveTask(taskId: string): Promise<unknown> {
-		return this.request<unknown>('POST', `/v1/tasks/${encodeURIComponent(taskId)}/unarchive`);
+		return this.request<unknown>('POST', `/tasks/${encodeURIComponent(taskId)}/unarchive`);
 	}
 
 	/**
-	 * DELETE /v1/tasks/{id} — delete a task. `hard=true` requests a hard delete
+	 * DELETE /tasks/{id} — delete a task. `hard=true` requests a hard delete
 	 * (the destructive op gates this upstream behind MAGIC_ALLOW_DESTRUCTIVE).
 	 * Requires If-Match (DOC-CONCURRENCY): GET first to capture the ETag, send it,
 	 * retry ONCE on 409. The server replies 204; resolves to void.
 	 */
 	async deleteTask(taskId: string, hard: boolean): Promise<void> {
 		await this.withPrecondition(taskId, (etag) =>
-			this.request<unknown>('DELETE', `/v1/tasks/${encodeURIComponent(taskId)}`, {
+			this.request<unknown>('DELETE', `/tasks/${encodeURIComponent(taskId)}`, {
 				query: { hard },
 				headers: { 'if-match': etag },
 			})
@@ -433,7 +450,7 @@ export class PyramidClient {
 	// ---- Phase-2 comment surface (raw server JSON; resolution is elsewhere) ----
 
 	/**
-	 * GET /v1/tasks/{id}/comments — a task's comments, stage-scoped. Returns the raw
+	 * GET /tasks/{id}/comments — a task's comments, stage-scoped. Returns the raw
 	 * `{ data, cursor }` envelope. `stage_id` (already a UUID) narrows to one stage;
 	 * omit it to read across stages.
 	 */
@@ -443,7 +460,7 @@ export class PyramidClient {
 	): Promise<{ data: unknown[]; cursor: string | null }> {
 		const envelope = await this.request<CursorEnvelope>(
 			'GET',
-			`/v1/tasks/${encodeURIComponent(taskId)}/comments`,
+			`/tasks/${encodeURIComponent(taskId)}/comments`,
 			{
 				query: {
 					stage_id: opts?.stage_id,
@@ -456,24 +473,24 @@ export class PyramidClient {
 	}
 
 	/**
-	 * POST /v1/tasks/{id}/comments — add a root (stage-scoped) comment. `body` is
+	 * POST /tasks/{id}/comments — add a root (stage-scoped) comment. `body` is
 	 * `{ content, stage_id?, mention_user_ids? }` with already-resolved mention
 	 * UUIDs; `stage_id` defaults to the task's current stage upstream. Returns the
 	 * raw `RawComment`.
 	 */
 	addComment(taskId: string, body: unknown): Promise<unknown> {
-		return this.request<unknown>('POST', `/v1/tasks/${encodeURIComponent(taskId)}/comments`, {
+		return this.request<unknown>('POST', `/tasks/${encodeURIComponent(taskId)}/comments`, {
 			body,
 		});
 	}
 
 	/**
-	 * POST /v1/comments/{id}/replies — reply to a ROOT comment (one level only; the
+	 * POST /comments/{id}/replies — reply to a ROOT comment (one level only; the
 	 * server answers 422 to a reply to a reply). `body` is `{ content }`. Returns
 	 * the raw `RawComment`, which carries `project_id`.
 	 */
 	replyComment(commentId: string, body: unknown): Promise<unknown> {
-		return this.request<unknown>('POST', `/v1/comments/${encodeURIComponent(commentId)}/replies`, {
+		return this.request<unknown>('POST', `/comments/${encodeURIComponent(commentId)}/replies`, {
 			body,
 		});
 	}
@@ -563,15 +580,12 @@ export class PyramidClient {
 	}
 
 	/**
-	 * Capture the current ETag for a task (DOC-CONCURRENCY): GET /v1/tasks/{id} and
+	 * Capture the current ETag for a task (DOC-CONCURRENCY): GET /tasks/{id} and
 	 * read its `ETag` response header, falling back to the body's `updated_at` when
 	 * the header is absent. Used by the If-Match read-first flow.
 	 */
 	private async getTaskETag(taskId: string): Promise<string> {
-		const res = await this.requestWithETag<unknown>(
-			'GET',
-			`/v1/tasks/${encodeURIComponent(taskId)}`
-		);
+		const res = await this.requestWithETag<unknown>('GET', `/tasks/${encodeURIComponent(taskId)}`);
 		if (res.etag) return res.etag;
 		// No ETag header — fall back to the body's updated_at (the token's source).
 		const body = res.body;
@@ -603,7 +617,7 @@ export class PyramidClient {
 
 	/** Build an absolute URL, appending defined query params (skips null/undefined). */
 	private buildUrl(path: string, query?: Query): string {
-		const url = new URL(`${this.baseUrl}${path}`);
+		const url = new URL(`${this.baseUrl}/api/v1${path}`);
 		if (query) {
 			for (const [key, value] of Object.entries(query)) {
 				if (value === undefined || value === null) continue;

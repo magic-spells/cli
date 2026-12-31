@@ -81,7 +81,7 @@ describe('PyramidClient — updateTask If-Match read-first flow', () => {
 		expect(out).toMatchObject({ id: 't1', title: 'New' });
 		// first a GET, then a PATCH (read-first).
 		expect(calls[0]!.method).toBe('GET');
-		expect(calls[0]!.url).toContain('/v1/tasks/t1');
+		expect(calls[0]!.url).toContain('/api/v1/tasks/t1');
 		expect(calls[1]!.method).toBe('PATCH');
 		// the captured ETag rode along as If-Match.
 		expect(calls[1]!.headers['if-match']).toBe('"etag-1"');
@@ -211,7 +211,7 @@ describe('PyramidClient — listTasks query params (real names)', () => {
 		const client = new PyramidClient(CONFIG);
 		await client.listArchived('p1', { limit: 5 });
 
-		expect(calls[0]!.url).toContain('/v1/projects/p1/tasks/archived');
+		expect(calls[0]!.url).toContain('/api/v1/projects/p1/tasks/archived');
 	});
 });
 
@@ -222,7 +222,7 @@ describe('PyramidClient — addTaskLabels', () => {
 
 		expect(calls).toHaveLength(1);
 		expect(calls[0]!.method).toBe('POST');
-		expect(calls[0]!.url).toContain('/v1/tasks/t1/labels');
+		expect(calls[0]!.url).toContain('/api/v1/tasks/t1/labels');
 		expect(JSON.parse(calls[0]!.body!)).toEqual({ label_ids: ['lb1', 'lb2'] });
 	});
 });
@@ -237,15 +237,16 @@ describe('PyramidClient — the flat-ownership contract (no stage-responsibiliti
 		const calls: Call[] = [];
 		undiciRequest.mockImplementation((url: string, init: { method: string }) => {
 			calls.push({ url, method: init.method, headers: {} });
-			return res({ status: 200, body: { data: [], cursor: null } });
+			return res({ status: 200, body: { data: [{ id: 'w1' }], cursor: null } });
 		});
 
 		const client = new PyramidClient(CONFIG);
 		await client.listMyTasks({ limit: 5 });
 
-		expect(calls[0]!.url).toContain('/v1/me/tasks');
-		expect(calls[0]!.url).toContain('limit=5');
-		expect(calls[0]!.url).not.toContain('role=');
+		const { url } = calls.at(-1)!;
+		expect(url).toContain('/me/tasks');
+		expect(url).toContain('limit=5');
+		expect(url).not.toContain('role=');
 	});
 
 	it('getTaskTimeline hits /tasks/{id}/timeline with limit/cursor/event_type', async () => {
@@ -263,11 +264,34 @@ describe('PyramidClient — the flat-ownership contract (no stage-responsibiliti
 		});
 
 		expect(calls[0]!.method).toBe('GET');
-		expect(calls[0]!.url).toContain('/v1/tasks/t1/timeline');
+		expect(calls[0]!.url).toContain('/api/v1/tasks/t1/timeline');
 		expect(calls[0]!.url).toContain('limit=200');
 		expect(calls[0]!.url).toContain('cursor=c1');
 		expect(calls[0]!.url).toContain('event_type=owner_changed');
 		// the raw envelope is normalized, never reshaped.
 		expect(page).toEqual({ data: [{ id: 'ev' }], cursor: 'c2' });
+	});
+});
+
+describe('PyramidClient — the workspace in the path (DECISION-API-PATHS)', () => {
+	it('puts workspace-wide calls under the key’s workspace, looked up once per process', async () => {
+		const calls: string[] = [];
+		undiciRequest.mockImplementation((url: string) => {
+			calls.push(url.replace(CONFIG.baseUrl, ''));
+			return res({ status: 200, body: { data: [{ id: 'w1' }], cursor: null } });
+		});
+
+		// `magic mcp` builds a client per tool call, so the lookup outlives the client.
+		const config = { ...CONFIG, apiKey: 'pyramid_ffffffff_0123456789abcdef0123456789abcdef' };
+		await new PyramidClient(config).listProjects();
+		await new PyramidClient(config).listMyTasks();
+		await new PyramidClient(config).searchTasks({ q: 'x' });
+
+		expect(calls).toEqual([
+			'/api/v1/workspaces',
+			'/api/v1/workspaces/w1/projects?limit=100',
+			'/api/v1/workspaces/w1/me/tasks',
+			'/api/v1/workspaces/w1/search/tasks?q=x',
+		]);
 	});
 });

@@ -18,7 +18,7 @@ notes:
       expired keys).
 ---
 
-The response body of every product's `POST /v1/cli/sessions` (Marketing: `/api/v1/cli/sessions`), checked and stored per workspace as `<product>:<handle>` with `source: "account"`.
+The response body of every product's CLI sessions route (Sites `POST /v1/cli/sessions`; Pyramid and Marketing `POST /api/v1/cli/sessions`), checked and stored per workspace as `<product>:<handle>` with `source: "account"`.
 
 ```ts
 interface ProductSession {

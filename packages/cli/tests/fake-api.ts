@@ -1,4 +1,4 @@
-// A fake Pyramid API on 127.0.0.1 for the shell's tests: enough of /v1 for
+// A fake Pyramid API on 127.0.0.1 for the shell's tests: enough of /api/v1 for
 // whoami, doctor and a tool call. Never production.
 
 import { createServer, type Server } from 'node:http';
@@ -8,15 +8,16 @@ export const KEY = 'pyramid_ab23cd45_0123456789abcdef0123456789abcdef';
 export const SECRET = '0123456789abcdef';
 
 const ROUTES: Record<string, unknown> = {
-	'GET /v1/me': { id: 'u-ann', display_name: 'Ann Smith', email: 'ann@example.com' },
-	'GET /v1/workspaces': { data: [{ id: 'w1', handle: 'acme', name: 'Acme', role: 'owner' }] },
-	'GET /v1/projects': {
+	'GET /api/v1/me': { id: 'u-ann', display_name: 'Ann Smith', email: 'ann@example.com' },
+	'GET /api/v1/workspaces': { data: [{ id: 'w1', handle: 'acme', name: 'Acme' }] },
+	'GET /api/v1/workspaces/w1': { id: 'w1', handle: 'acme', name: 'Acme', my_role: 'owner' },
+	'GET /api/v1/workspaces/w1/projects': {
 		data: [{ id: 'p-web', handle: 'web', name: 'Website', task_prefix: 'WEB', my_role: 'admin' }],
 	},
-	'GET /v1/projects/p-web/workflow': { stages: [], statuses: [] },
-	'GET /v1/projects/p-web/labels': [],
-	'GET /v1/projects/p-web/members': [],
-	'GET /v1/projects/p-web/task-schema': { templates: [] },
+	'GET /api/v1/projects/p-web/workflow': { stages: [], statuses: [] },
+	'GET /api/v1/projects/p-web/labels': [],
+	'GET /api/v1/projects/p-web/members': [],
+	'GET /api/v1/projects/p-web/task-schema': { templates: [] },
 };
 
 export interface FakeApi {

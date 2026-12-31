@@ -41,7 +41,7 @@ notes:
 
 # Mint product sessions
 
-1. **cli**: for each product with a session route, in parallel, `POST <product api>/v1/cli/sessions` with `Authorization: Bearer <Account grant>` and `{ label: "magic on <hostname>" }`.
+1. **cli**: for each product with a session route, in parallel, `POST` that route (Sites `/v1/cli/sessions`, Pyramid and Marketing `/api/v1/cli/sessions`) with `Authorization: Bearer <Account grant>` and `{ label: "magic on <hostname>" }`.
 2. **product server**: introspects the grant on Account's internal host ([[API-ACCOUNT-CLI-INTROSPECT]]); `active: false` → 401 `grant_invalid`.
 3. **product server**: maps the Account user id to its own person, lists their workspaces and roles **in that product**, mints one product-local key per workspace bound to the person's live authority, and answers `{ sessions, workspaces }`.
 4. **cli**: stores each session as `<product>:<workspace handle>`; sets the product's default workspace when there is exactly one, otherwise leaves it unset (commands then need `--workspace`, and `magic whoami` lists them).

@@ -64,27 +64,28 @@ const ARCHIVED = {
 const LATE = { ...TASK, id: 't-late-1', project_id: 'p-late', number: 1, key: 'LATE-1' };
 
 const ROUTES: Record<string, unknown> = {
-	'GET /v1/projects/p-web/tasks/by-number/42': TASK,
-	'GET /v1/projects/p-web/tasks/by-number/43': ARCHIVED,
-	'POST /v1/tasks/t-43/unarchive': { ...ARCHIVED, archived_at: null },
-	'GET /v1/tasks/t-42': TASK,
-	'PATCH /v1/tasks/t-42': TASK,
-	'GET /v1/me': { id: 'u-ann', display_name: 'Ann Smith', email: 'ann@example.com' },
-	'GET /v1/workspaces': { data: [{ id: 'w1', handle: 'acme', name: 'Acme', role: 'owner' }] },
+	'GET /api/v1/projects/p-web/tasks/by-number/42': TASK,
+	'GET /api/v1/projects/p-web/tasks/by-number/43': ARCHIVED,
+	'POST /api/v1/tasks/t-43/unarchive': { ...ARCHIVED, archived_at: null },
+	'GET /api/v1/tasks/t-42': TASK,
+	'PATCH /api/v1/tasks/t-42': TASK,
+	'GET /api/v1/me': { id: 'u-ann', display_name: 'Ann Smith', email: 'ann@example.com' },
+	'GET /api/v1/workspaces': { data: [{ id: 'w1', handle: 'acme', name: 'Acme' }] },
+	'GET /api/v1/workspaces/w1': { id: 'w1', handle: 'acme', name: 'Acme', my_role: 'owner' },
 	// Two pages: the server's keyset cursor is the last row's id, null on the last page.
 	// Keyed exactly, so wrong paging parameters 404 at once instead of looping on page 1.
-	'GET /v1/projects?limit=100': {
+	'GET /api/v1/workspaces/w1/projects?limit=100': {
 		data: [{ id: 'p-web', handle: 'web', name: 'Website', task_prefix: 'WEB', my_role: 'admin' }],
 		cursor: 'p-web',
 	},
-	'GET /v1/projects?limit=100&cursor=p-web': {
+	'GET /api/v1/workspaces/w1/projects?limit=100&cursor=p-web': {
 		data: [{ id: 'p-late', handle: 'late', name: 'Late', task_prefix: 'LATE', my_role: 'member' }],
 		cursor: null,
 	},
-	'GET /v1/projects/p-late/tasks/by-number/1': LATE,
-	'GET /v1/tasks/t-late-1': LATE,
-	'DELETE /v1/tasks/t-late-1': {},
-	'GET /v1/me/tasks': {
+	'GET /api/v1/projects/p-late/tasks/by-number/1': LATE,
+	'GET /api/v1/tasks/t-late-1': LATE,
+	'DELETE /api/v1/tasks/t-late-1': {},
+	'GET /api/v1/workspaces/w1/me/tasks': {
 		data: [
 			{
 				id: 't-42',
@@ -99,10 +100,10 @@ const ROUTES: Record<string, unknown> = {
 		],
 		cursor: 'next-page',
 	},
-	'GET /v1/projects/p-web/workflow': WORKFLOW,
-	'GET /v1/projects/p-web/labels': [],
-	'GET /v1/projects/p-web/members': MEMBERS,
-	'GET /v1/projects/p-web/task-schema': { templates: [] },
+	'GET /api/v1/projects/p-web/workflow': WORKFLOW,
+	'GET /api/v1/projects/p-web/labels': [],
+	'GET /api/v1/projects/p-web/members': MEMBERS,
+	'GET /api/v1/projects/p-web/task-schema': { templates: [] },
 };
 
 let server: Server;
@@ -185,7 +186,7 @@ describe('magic pyramid task next', () => {
 			owner: { display_name: 'Ann Smith' },
 		});
 		expect(seen.every((s) => s.auth === `Bearer ${KEY}`)).toBe(true);
-		expect(seen.map((s) => s.path)).toContain('/v1/me/tasks');
+		expect(seen.map((s) => s.path)).toContain('/api/v1/workspaces/w1/me/tasks');
 	});
 
 	it('`task list --mine` routes to the same operation', async () => {
@@ -258,8 +259,8 @@ describe('magic pyramid task archive --unarchive', () => {
 		expect(JSON.parse(r.stdout)).toMatchObject({ key: 'WEB-43', archived: false });
 		expect(seen.map((s) => `${s.method} ${s.path}`)).toEqual(
 			expect.arrayContaining([
-				'GET /v1/projects/p-web/tasks/by-number/43',
-				'POST /v1/tasks/t-43/unarchive',
+				'GET /api/v1/projects/p-web/tasks/by-number/43',
+				'POST /api/v1/tasks/t-43/unarchive',
 			])
 		);
 	});

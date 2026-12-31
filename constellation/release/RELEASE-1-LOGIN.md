@@ -34,7 +34,7 @@ Theme: one `magic login` for every product. Most of the work lands outside this 
 
 - **Lands in:** account — the `cli` application kind, the device-authorization grant, the loopback exception, identity-only introspection across products ([[FEATURE-ACCOUNT-CLI-KIND]]).
 - `magic login` (device flow by default, loopback when a browser is local), `magic logout`, `magic whoami` across products ([[FEATURE-DEVICE-LOGIN]]).
-- **Lands in:** sites/server and pyramid/server — `POST /v1/cli/sessions`; marketing — `POST /api/v1/cli/sessions`, which shipped in R1 too ([[FEATURE-PRODUCT-SESSIONS]]).
+- **Lands in:** sites/server — `POST /v1/cli/sessions`; pyramid/server and marketing — `POST /api/v1/cli/sessions`; Marketing's shipped in R1 too ([[FEATURE-PRODUCT-SESSIONS]]).
 - The cross-platform keyring with one service `io.magicspells.cli` ([[FEATURE-KEYRING]]) — not shipped in 0.2.x; still planned.
 
 ## Gate

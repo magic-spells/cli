@@ -24,13 +24,13 @@ notes:
 
 # Product sessions
 
-**Lands in:** sites/server (`https://sites-api.magicspells.io/v1/cli/sessions`, person-bound `sites_` keys) · pyramid/server (`https://pyramid.magicspells.io/v1/cli/sessions`, `pyramid_` keys reusing the `/api-keys` path) · marketing (`https://marketing.magicspells.io/api/v1/cli/sessions`). The CLI side shipped in magic-spells 0.2.0; the request and response contract is [[DATATYPE-PRODUCT-SESSION]].
+**Lands in:** sites/server (`https://sites-api.magicspells.io/v1/cli/sessions`, person-bound `sites_` keys) · pyramid/server (`https://pyramid.magicspells.io/api/v1/cli/sessions`, `pyramid_` keys reusing the `/api-keys` path) · marketing (`https://marketing.magicspells.io/api/v1/cli/sessions`). The CLI side shipped in magic-spells 0.2.0; the request and response contract is [[DATATYPE-PRODUCT-SESSION]].
 
 ## Scope
 
 - Each product: add `grants.introspect_cli` to its Account server credential and introspect through `POST /internal/v1/cli-grants/introspect` (the generic `/internal/v1/grants/introspect` answers inactive for cli grants); the route per its API card; person lookup by Account user id; mint per workspace with a 24 h expiry and a label; `DELETE` revoking keys from the same grant; an audit line per mint; an expired key answers 401 `key_expired` on every route.
 - Sites (`/v1/cli/sessions`): the minted `sites_` key is person-bound so it carries the person's live role (the access-keys model in the sites server plan).
-- Pyramid (`/v1/cli/sessions`): `pyramid_` keys appear in Settings → API Keys labelled "magic on <host>" and can be revoked there.
+- Pyramid (`/api/v1/cli/sessions`): `pyramid_` keys appear in Settings → API Keys labelled "magic on <host>" and can be revoked there.
 - Marketing (`/api/v1/cli/sessions`): `marketing_live_` keys (`marketing_test_` on request); shipped in R1 alongside the others, ahead of the R4 Marketing move.
 
 ## Acceptance

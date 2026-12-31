@@ -21,7 +21,7 @@ What the CLI stores after a device or loopback login, as the `account:grant` ite
 
 ```ts
 interface StoredGrant {          // packages/kit/src/sessions.ts
-  access_token: string;          // opaque `magic_…`; Bearer for /v1/cli/sessions on every product
+  access_token: string;          // opaque `magic_…`; Bearer for every product's CLI sessions route
   grant_id: string;
   token_type: 'Bearer';
   obtained_at: string;           // ISO-8601
@@ -38,4 +38,4 @@ interface StoredGrant {          // packages/kit/src/sessions.ts
 
 No entitlements, no `paid`, no product data: authority lives in the product sessions. 14 days without use ends it (Account's idle rule); `magic whoami` reports `idle_expires_at` = min(last_used_at + 14 d, expires_at), an estimate because only Account knows the true idle clock.
 
-`user` cannot come from the mint: the `/v1/cli/sessions` answer carries no person. The CLI runs the first minted product's `<id>.whoami` operation (Pyramid today) and reads `user` from it; with no such product the grant stays without a user and whoami shows "Signed in".
+When no sessions answer (Sites `/v1/cli/sessions`, Pyramid and Marketing `/api/v1/cli/sessions`) carries a `user`, the CLI runs the first minted product's `<id>.whoami` operation (Pyramid today) and reads `user` from it; with no such product the grant stays without a user and whoami shows "Signed in".

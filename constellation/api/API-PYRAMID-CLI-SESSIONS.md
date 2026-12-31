@@ -1,9 +1,9 @@
 ---
 name: >-
-  Pyramid CLI sessions: POST /v1/cli/sessions — Account cli grant in, workspace-scoped pyramid_ keys
-  out
+  Pyramid CLI sessions: POST /api/v1/cli/sessions — Account cli grant in, workspace-scoped pyramid_
+  keys out
 status: built
-path: /v1/cli/sessions
+path: /api/v1/cli/sessions
 methods:
   POST:
     response_schema: DATATYPE-PRODUCT-SESSION
@@ -30,7 +30,7 @@ notes:
 
 Mints workspace-scoped `pyramid_` keys from an Account `cli` grant, with no browser, through the same key path as `POST /api-keys`.
 
-## `POST /v1/cli/sessions`
+## `POST /api/v1/cli/sessions`
 
 - Auth: `Authorization: Bearer <Account cli grant>`; Pyramid introspects with its server credential ([[API-ACCOUNT-CLI-INTROSPECT]]).
 - Body: `{ "workspace"?: "<handle>", "label"?: "magic on <hostname>" }`.
@@ -38,6 +38,6 @@ Mints workspace-scoped `pyramid_` keys from an Account `cli` grant, with no brow
 - 200: `{ sessions: ProductSession[], workspaces }` ([[DATATYPE-PRODUCT-SESSION]]).
 - Errors (Pyramid's `{error:{code,message,details}}` envelope): 401 `grant_invalid`, 403 `no_workspaces`, 404 `workspace_not_found`.
 
-## `DELETE /v1/cli/sessions`
+## `DELETE /api/v1/cli/sessions`
 
 - Auth: the `pyramid_` key. Revokes every key minted from the same grant. 204.
