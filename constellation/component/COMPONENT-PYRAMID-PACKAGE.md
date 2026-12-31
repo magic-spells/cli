@@ -122,6 +122,16 @@ notes:
       project are left in `comment reply`, `task next` and `task search`. The server always sends
       `project_id`, so they never fire.
     sha: cbf9b57
+  - kind: state
+    text: >-
+      2026-12-31, branch feat/pyramid-api-paths, unreleased. Pyramid 0.15.0 serves its API only at
+      `/api/v1` and names the workspace in the path (DECISION-API-PATHS, pyramid plan); the
+      published 0.3.1 calls `/v1`, which is gone. The client adds `/api/v1`; sessions are at
+      `/api/v1/cli/sessions`. Workspace-wide calls (projects, my tasks, task search) go under
+      `/workspaces/{id}`; the id is the one entry `GET /workspaces` lists for a key, looked up once
+      per key per process because `magic mcp` builds a client per tool call. `pyramid.whoami` reads
+      the role from `my_role` on `GET /workspaces/{id}`: the workspace list carries no role, so
+      whoami had always said "member".
 ---
 
 # Pyramid package

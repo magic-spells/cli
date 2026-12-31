@@ -45,7 +45,7 @@ flowchart LR
   COMPONENT-SITES-ENGINE-PACKAGES -- "HTTPS pk_" --> EXTERNAL-SITES
   COMPONENT-LOGIN -- "device / loopback" --> EXTERNAL-ACCOUNT
   COMPONENT-LOGIN -- "POST /v1/cli/sessions" --> EXTERNAL-SITES
-  COMPONENT-LOGIN -- "POST /v1/cli/sessions" --> EXTERNAL-PYRAMID
+  COMPONENT-LOGIN -- "POST /api/v1/cli/sessions" --> EXTERNAL-PYRAMID
   EXTERNAL-SITES-APP-SDK -. "defines commands" .-> COMPONENT-APP-PACKAGE
 ```
 

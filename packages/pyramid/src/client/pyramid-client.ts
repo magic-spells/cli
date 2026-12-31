@@ -19,6 +19,7 @@
 //                                timezone, locale, ... }. NO embedded workspace,
 //                              NO project list — assembling WhoAmI is the op layer's job.
 //   - GET /workspaces       -> { "data": Workspace[] }  (no cursor) (handlers/workspace.go).
+//                              Rows carry no role; GET /workspaces/{workspace} adds `my_role`.
 //   - GET /workspaces/{workspace}/projects -> { "data": Project[], "cursor": string|null }
 //                              (handlers/project.go list). Raw projects carry
 //                              `task_prefix`, `archived_at`, etc.
@@ -85,20 +86,23 @@ export class PyramidClient {
 		return this.request<unknown>('GET', '/me');
 	}
 
-	/**
-	 * GET /workspaces — the key's workspace: a key is pinned to one, so the server lists
-	 * exactly that one.
-	 */
+	/** GET /workspaces/{workspace} — the key's workspace, with the caller's `my_role` in it. */
 	async getWorkspace(): Promise<unknown> {
-		const [workspace] = unwrapData(await this.request<unknown>('GET', '/workspaces'));
-		workspaceIds.set(this.apiKey, (workspace as { id: string }).id);
-		return workspace;
+		return this.request<unknown>('GET', await this.inWorkspace(''));
 	}
 
-	/** A workspace-wide path, under the key's workspace. */
+	/**
+	 * A path under the key's workspace. A key is pinned to one workspace, so
+	 * GET /workspaces lists exactly that one.
+	 */
 	private async inWorkspace(path: string): Promise<string> {
-		if (!workspaceIds.has(this.apiKey)) await this.getWorkspace();
-		return `/workspaces/${workspaceIds.get(this.apiKey)}${path}`;
+		let id = workspaceIds.get(this.apiKey);
+		if (!id) {
+			const [workspace] = unwrapData(await this.request<unknown>('GET', '/workspaces'));
+			id = (workspace as { id: string }).id;
+			workspaceIds.set(this.apiKey, id);
+		}
+		return `/workspaces/${id}${path}`;
 	}
 
 	/**

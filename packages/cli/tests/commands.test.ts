@@ -136,7 +136,7 @@ describe('magic whoami', () => {
 			key: 'pyramid_ab23cd45_…cdef',
 			identity: {
 				user: { display_name: 'Ann Smith', email: 'ann@example.com' },
-				workspace: { handle: 'acme', name: 'Acme' },
+				workspace: { handle: 'acme', name: 'Acme', role: 'owner' },
 			},
 		});
 		expect(r.stdout).not.toContain(SECRET);

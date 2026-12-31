@@ -70,7 +70,8 @@ const ROUTES: Record<string, unknown> = {
 	'GET /api/v1/tasks/t-42': TASK,
 	'PATCH /api/v1/tasks/t-42': TASK,
 	'GET /api/v1/me': { id: 'u-ann', display_name: 'Ann Smith', email: 'ann@example.com' },
-	'GET /api/v1/workspaces': { data: [{ id: 'w1', handle: 'acme', name: 'Acme', role: 'owner' }] },
+	'GET /api/v1/workspaces': { data: [{ id: 'w1', handle: 'acme', name: 'Acme' }] },
+	'GET /api/v1/workspaces/w1': { id: 'w1', handle: 'acme', name: 'Acme', my_role: 'owner' },
 	// Two pages: the server's keyset cursor is the last row's id, null on the last page.
 	// Keyed exactly, so wrong paging parameters 404 at once instead of looping on page 1.
 	'GET /api/v1/workspaces/w1/projects?limit=100': {

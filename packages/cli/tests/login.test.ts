@@ -42,7 +42,13 @@ beforeAll(async () => {
 		routes: {
 			'GET /api/v1/me': me,
 			'GET /api/v1/workspaces': (handle: string) => ({
-				data: [{ id: 'w', handle, name: handle, role: 'owner' }],
+				data: [{ id: 'w', handle, name: handle }],
+			}),
+			'GET /api/v1/workspaces/w': (handle: string) => ({
+				id: 'w',
+				handle,
+				name: handle,
+				my_role: 'owner',
 			}),
 			'GET /api/v1/workspaces/w/projects': { data: [] },
 		},

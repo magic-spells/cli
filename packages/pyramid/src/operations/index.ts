@@ -51,15 +51,6 @@ export type OpContext = KitOpContext<PyramidApi>;
 /** One Pyramid operation: resolve names -> ids, call the API, hydrate names back. */
 export type Operation<I = any, O = unknown> = KitOperation<I, O, PyramidApi>;
 
-const WORKSPACE_ROLES = ['owner', 'admin', 'member'] as const;
-type WorkspaceRole = (typeof WORKSPACE_ROLES)[number];
-
-function workspaceRole(v: unknown): WorkspaceRole {
-	return (WORKSPACE_ROLES as readonly string[]).includes(v as string)
-		? (v as WorkspaceRole)
-		: 'member';
-}
-
 // ============ Phase-1 operations ============
 
 // ---------- whoami ----------
@@ -91,7 +82,7 @@ const whoami: Operation<Record<string, never>, WhoAmI> = {
 				id: readStr(workspaceRaw.id) ?? '',
 				handle: readStr(workspaceRaw.handle) ?? '',
 				name: readStr(workspaceRaw.name) ?? readStr(workspaceRaw.handle) ?? '',
-				role: workspaceRole(workspaceRaw.role),
+				role: readStr(workspaceRaw.my_role) ?? '',
 			},
 			projects: projectsRaw.map(normalizeProject),
 		};

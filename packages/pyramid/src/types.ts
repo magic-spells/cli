@@ -147,7 +147,7 @@ export interface TimelineEvent {
 
 export interface WhoAmI {
 	user: { id: string; display_name: string; email: string };
-	workspace: { id: string; handle: string; name: string; role: 'owner' | 'admin' | 'member' };
+	workspace: { id: string; handle: string; name: string; role: string };
 	projects: ProjectSummary[];
 }
 

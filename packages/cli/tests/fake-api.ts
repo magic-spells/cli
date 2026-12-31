@@ -9,7 +9,8 @@ export const SECRET = '0123456789abcdef';
 
 const ROUTES: Record<string, unknown> = {
 	'GET /api/v1/me': { id: 'u-ann', display_name: 'Ann Smith', email: 'ann@example.com' },
-	'GET /api/v1/workspaces': { data: [{ id: 'w1', handle: 'acme', name: 'Acme', role: 'owner' }] },
+	'GET /api/v1/workspaces': { data: [{ id: 'w1', handle: 'acme', name: 'Acme' }] },
+	'GET /api/v1/workspaces/w1': { id: 'w1', handle: 'acme', name: 'Acme', my_role: 'owner' },
 	'GET /api/v1/workspaces/w1/projects': {
 		data: [{ id: 'p-web', handle: 'web', name: 'Website', task_prefix: 'WEB', my_role: 'admin' }],
 	},

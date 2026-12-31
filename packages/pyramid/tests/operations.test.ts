@@ -284,7 +284,7 @@ describe('operation: whoami (real registry)', () => {
 				id: 'workspace-1',
 				handle: 'acme',
 				name: 'Acme',
-				role: 'owner',
+				my_role: 'owner',
 			})),
 		};
 		const resolver = makeResolver();
