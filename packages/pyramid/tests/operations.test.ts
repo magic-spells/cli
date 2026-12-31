@@ -280,9 +280,12 @@ describe('operation: whoami (real registry)', () => {
 			listProjects: vi.fn(async () => [
 				{ id: 'p-apollo', handle: 'apollo', name: 'Apollo', task_prefix: 'APO', my_role: 'admin' },
 			]),
-			listWorkspaces: vi.fn(async () => [
-				{ id: 'workspace-1', handle: 'acme', name: 'Acme', role: 'owner' },
-			]),
+			getWorkspace: vi.fn(async () => ({
+				id: 'workspace-1',
+				handle: 'acme',
+				name: 'Acme',
+				role: 'owner',
+			})),
 		};
 		const resolver = makeResolver();
 

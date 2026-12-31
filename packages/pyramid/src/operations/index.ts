@@ -72,16 +72,14 @@ const whoami: Operation<Record<string, never>, WhoAmI> = {
 	// by name); MCP keeps the tool, the pyramid://me resource and the setup prompt.
 	meta: { surfaces: ['mcp'] },
 	async run(_input, ctx): Promise<WhoAmI> {
-		// getMe carries the user (and MAY embed a workspace). When it doesn't, fall
-		// back to the key's pinned workspace (the first listWorkspaces entry).
-		const [me, projectsRaw, workspaces] = await Promise.all([
+		const [me, workspace] = await Promise.all([
 			ctx.client.api.getMe(),
-			ctx.client.api.listProjects(),
-			ctx.client.api.listWorkspaces().catch(() => [] as unknown[]),
+			ctx.client.api.getWorkspace(),
 		]);
+		const projectsRaw = await ctx.client.api.listProjects();
 
 		const m = rec(me);
-		const workspaceRaw = rec(m.workspace ?? workspaces[0]);
+		const workspaceRaw = rec(workspace);
 
 		return {
 			user: {
@@ -131,7 +129,7 @@ const getProjectWorkflow: Operation<GetProjectWorkflowInput, Workflow> = {
 
 // ---------- list_my_tasks ----------
 
-// No `role`: GET /v1/me/tasks accepts `?role=` and IGNORES it server-side
+// No `role`: GET …/me/tasks accepts `?role=` and IGNORES it server-side
 // (DOC-BACKEND-CONTRACT), so offering the knob would promise a narrowing that
 // never happens. Narrow with list_tasks({ owner }) / list_tasks({ reviewer }).
 const listMyTasksInput = z.object({

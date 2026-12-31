@@ -15,7 +15,7 @@ export const pyramid: ProductModule<PyramidApi> = {
 	...PYRAMID_CREDENTIAL,
 	apiUrl: DEFAULT_API_URL,
 	// `magic login` mints workspace keys here from the Account grant (API-PYRAMID-CLI-SESSIONS).
-	sessions: { path: '/v1/cli/sessions' },
+	sessions: { path: '/api/v1/cli/sessions' },
 	// The operations graph loads only when a Pyramid command runs.
 	load: async () => (await import('./operations/index.js')).operations,
 	client(session, config) {

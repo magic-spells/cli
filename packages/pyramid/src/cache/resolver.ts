@@ -38,15 +38,15 @@ import type {
 // `unknown` (per the spec's client signatures) — we normalize defensively.
 
 export interface ResolverClient {
-	/** GET /v1/projects — bare array or `{ data | items | results }` envelope. */
+	/** GET /workspaces/{workspace}/projects — bare array or `{ data | items | results }` envelope. */
 	listProjects(...args: unknown[]): Promise<unknown>;
-	/** GET /v1/projects/{id}/workflow — raw `{ stages: [...] }` (stages+statuses ONLY). */
+	/** GET /projects/{id}/workflow — raw `{ stages: [...] }` (stages+statuses ONLY). */
 	getWorkflow(projectId: string): Promise<unknown>;
-	/** GET /v1/projects/{id}/labels — raw label rows (separate from /workflow). */
+	/** GET /projects/{id}/labels — raw label rows (separate from /workflow). */
 	listLabels(projectId: string): Promise<unknown[]>;
-	/** GET /v1/projects/{id}/members — raw `ProjectMember` rows (carry `user`). */
+	/** GET /projects/{id}/members — raw `ProjectMember` rows (carry `user`). */
 	listMembers(projectId: string): Promise<unknown[]>;
-	/** GET /v1/projects/{id}/task-schema — raw `{ templates, fields_by_template }`. */
+	/** GET /projects/{id}/task-schema — raw `{ templates, fields_by_template }`. */
 	getTaskSchema(projectId: string): Promise<unknown>;
 }
 

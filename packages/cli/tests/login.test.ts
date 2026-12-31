@@ -36,15 +36,15 @@ beforeAll(async () => {
 	pyramid = await startFakeProduct({
 		id: 'pyramid',
 		prefix: 'pyramid_',
-		path: '/v1/cli/sessions',
+		path: '/api/v1/cli/sessions',
 		account,
 		workspaces: [ACME, BETA],
 		routes: {
-			'GET /v1/me': me,
-			'GET /v1/workspaces': (handle: string) => ({
+			'GET /api/v1/me': me,
+			'GET /api/v1/workspaces': (handle: string) => ({
 				data: [{ id: 'w', handle, name: handle, role: 'owner' }],
 			}),
-			'GET /v1/projects': { data: [] },
+			'GET /api/v1/workspaces/w/projects': { data: [] },
 		},
 	});
 	sites = await startFakeProduct({
@@ -206,7 +206,7 @@ describe('magic login (loopback)', () => {
 		expect(JSON.parse(store.items['account:grant']!).user).toEqual(sites.user);
 		expect(r.stderr).toContain('Logged in as Bob Jones (bob@example.com).');
 		// No whoami call was needed.
-		expect(pyramid.requests.some((q) => q.path === '/v1/me')).toBe(false);
+		expect(pyramid.requests.some((q) => q.path === '/api/v1/me')).toBe(false);
 	});
 
 	it('a product that is down is skipped; login still succeeds', async () => {
